@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useMovies } from "@/features/movies/hooks";
+import { PUBLIC_MOVIE_STATUSES } from "@/features/movies/api";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,7 +18,7 @@ const TABS: { status: MovieStatus; label: string }[] = [
 
 export function HomeContent() {
   const [tab, setTab] = useState<MovieStatus>("NOW_SHOWING");
-  const { data, isLoading, error, refetch } = useMovies({});
+  const { data, isLoading, error, refetch } = useMovies({ status: PUBLIC_MOVIE_STATUSES });
 
   const featured = data?.find((m) => m.status === "NOW_SHOWING");
   const list = data?.filter((m) => m.status === tab) ?? [];
