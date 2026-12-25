@@ -1,6 +1,6 @@
 // Đồng bộ với backend baovdqn/cinema-booking (docs/03-data-model.md).
-// Backend hiện mới có GET /movies (trả entity). Các DTO khác là theo thiết kế trong docs —
-// khi backend tách DTO thật thì cập nhật lại file này.
+// Backend hiện mới có CRUD /movies (MovieResponse). Các DTO khác là theo thiết kế trong docs —
+// khi backend làm tiếp thì cập nhật lại file này (checklist: docs/integration.md).
 // Quy ước: thời gian là chuỗi ISO UTC, tiền là số nguyên VND.
 
 export type Id = number;
@@ -14,11 +14,15 @@ export interface Page<T> {
   totalPages: number;
 }
 
-/** Body lỗi chung — TODO: khớp với GlobalExceptionHandler của backend */
+/** Body lỗi chung — khớp `ErrorResponse` / GlobalExceptionHandler của backend. */
 export interface ApiError {
   status: number;
+  /** Reason phrase, vd "Bad Request" */
+  error: string;
   message: string;
-  code?: string;
+  timestamp: string;
+  /** Lỗi validation theo tên field (400). */
+  errors?: Record<string, string>;
 }
 
 // ---------- Identity (backend Phase 2 — chưa có) ----------
@@ -123,7 +127,8 @@ export interface Ticket {
   issuedAt: string;
 }
 
-// ---------- Admin (UC9) — FE đề xuất, backend chưa có ----------
+// ---------- Admin (UC9) ----------
+// MovieInput khớp backend (POST/PUT /movies). Phần còn lại là FE đề xuất.
 // TODO: khớp endpoint với backend (xem bảng "/admin/*" trong docs/backend-contract.md)
 
 export interface MovieInput {

@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Spinner } from "@/components/ui/spinner";
 import { getErrorMessage } from "@/lib/api-client";
+import { applyFieldErrors } from "@/lib/form-errors";
 import { safeRedirect } from "@/lib/redirect";
 import { useHydrated } from "@/lib/use-hydrated";
 import { useAuthStore } from "@/stores/auth-store";
@@ -26,6 +27,7 @@ export function LoginForm() {
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors },
   } = useForm<LoginInput>({ resolver: zodResolver(loginSchema) });
 
@@ -38,7 +40,9 @@ export function LoginForm() {
   return (
     <>
       <h1 className="mb-5 text-xl font-bold">Đăng nhập</h1>
-      <form onSubmit={handleSubmit((v) => login.mutate(v))} className="space-y-4" noValidate>
+      <form onSubmit={handleSubmit((v) =>
+          login.mutate(v, { onError: (e) => applyFieldErrors(e, setError, ["email", "password"]) }),
+        )} className="space-y-4" noValidate>
         <FormField
           label="Email"
           type="email"

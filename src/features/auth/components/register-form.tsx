@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Spinner } from "@/components/ui/spinner";
 import { getErrorMessage } from "@/lib/api-client";
+import { applyFieldErrors } from "@/lib/form-errors";
 import { safeRedirect } from "@/lib/redirect";
 import { useHydrated } from "@/lib/use-hydrated";
 import { useAuthStore } from "@/stores/auth-store";
@@ -26,6 +27,7 @@ export function RegisterForm() {
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors },
   } = useForm<RegisterInput>({ resolver: zodResolver(registerSchema) });
 
@@ -39,7 +41,12 @@ export function RegisterForm() {
     <>
       <h1 className="mb-5 text-xl font-bold">Đăng ký</h1>
       <form
-        onSubmit={handleSubmit(({ email, password, fullName }) => reg.mutate({ email, password, fullName }))}
+        onSubmit={handleSubmit(({ email, password, fullName }) =>
+          reg.mutate(
+            { email, password, fullName },
+            { onError: (e) => applyFieldErrors(e, setError, ["email", "password", "fullName"]) },
+          ),
+        )}
         className="space-y-4"
         noValidate
       >

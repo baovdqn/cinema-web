@@ -2,8 +2,24 @@ import { delay, HttpResponse } from "msw";
 import type { ApiError, User } from "@/types/api";
 import { db } from "./db";
 
+const REASONS: Record<number, string> = {
+  400: "Bad Request",
+  401: "Unauthorized",
+  403: "Forbidden",
+  404: "Not Found",
+  409: "Conflict",
+  413: "Payload Too Large",
+};
+
+/** Cùng dạng với `ErrorResponse` của backend; `extra` cho field riêng (errors, conflictedSeatIds...). */
 export function errorResponse(status: number, message: string, extra: Record<string, unknown> = {}) {
-  const body: ApiError & Record<string, unknown> = { status, message, ...extra };
+  const body: ApiError & Record<string, unknown> = {
+    status,
+    error: REASONS[status] ?? "Error",
+    message,
+    timestamp: new Date().toISOString(),
+    ...extra,
+  };
   return HttpResponse.json(body, { status });
 }
 

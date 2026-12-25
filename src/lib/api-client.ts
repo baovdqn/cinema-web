@@ -1,5 +1,6 @@
 import axios, { AxiosError } from "axios";
 import { env } from "./env";
+import { serializeParams } from "./params";
 import { useAuthStore } from "@/stores/auth-store";
 import type { ApiError } from "@/types/api";
 
@@ -7,6 +8,7 @@ import type { ApiError } from "@/types/api";
 export const api = axios.create({
   baseURL: env.apiBaseUrl,
   headers: { "Content-Type": "application/json" },
+  paramsSerializer: { serialize: serializeParams },
 });
 
 api.interceptors.request.use((config) => {
@@ -31,6 +33,11 @@ export function getErrorStatus(error: unknown): number | undefined {
 
 export function getErrorData<T = ApiError>(error: unknown): T | undefined {
   return axios.isAxiosError(error) ? (error.response?.data as T) : undefined;
+}
+
+/** Lỗi validation theo field của backend; `{}` nếu response không có `errors`. */
+export function getFieldErrors(error: unknown): Record<string, string> {
+  return getErrorData(error)?.errors ?? {};
 }
 
 /** Lấy message lỗi thân thiện từ response backend. */
