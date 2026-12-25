@@ -8,8 +8,10 @@ FE gọi `/api/*`, Next rewrite sang `BACKEND_URL` (xem `next.config.ts`).
 
 | Endpoint | Backend | FE dùng ở |
 |---|---|---|
-| `GET /movies` → `Movie[]` (entity, chưa filter/phân trang) | ✅ có | `features/movies/api.ts` |
-| `GET /movies/{id}` | ❌ chưa | trang chi tiết phim |
+| `GET /movies?status=A&status=B` (hoặc `status=A,B`) → `MovieResponse[]` (chưa phân trang) | ✅ thật | `features/movies/api.ts`, `/admin/movies` |
+| `GET /movies/{id}` | ✅ thật | trang chi tiết phim (+ `generateMetadata`) |
+| `POST /movies` (201), `PUT /movies/{id}` (`status` bắt buộc) — body `{ title, durationMinutes, releaseDate, posterKey?, status? }` | ✅ thật, **chưa auth** | `/admin/movies` |
+| `DELETE /movies/{id}` → 204, soft delete (`status = ENDED`) | ✅ thật, **chưa auth** | `/admin/movies` ("Ngừng chiếu") |
 | `GET /showtimes?movieId=&date=YYYY-MM-DD` | 🚧 Phase 1 | trang chi tiết phim |
 | `GET /showtimes/{id}`, `GET /showtimes/{id}/seats` | 🚧 Phase 1 / 4a | trang chọn ghế |
 | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` | ❌ Phase 2 | auth |
@@ -18,8 +20,7 @@ FE gọi `/api/*`, Next rewrite sang `BACKEND_URL` (xem `next.config.ts`).
 | `POST /bookings/{id}/pay` (header `Idempotency-Key`) | ❌ Phase 4c | checkout |
 | `GET /bookings/me`, `GET /bookings/{id}/tickets` | ❌ Phase 4e | vé của tôi |
 | `GET /admin/stats` → `{ nowShowingMovies, activeCinemas, showtimesToday, confirmedBookings, revenue }` | ❌ FE đề xuất | `/admin` |
-| `GET/POST /admin/movies`, `PUT/DELETE /admin/movies/{id}` (DELETE → 409 nếu phim đã có suất chiếu) | ❌ FE đề xuất | `/admin/movies` |
-| `POST /admin/uploads/poster` (multipart, field `file`) → `{ posterKey }` | ❌ FE đề xuất | form phim |
+| `POST /admin/uploads/poster` (multipart, field `file`) → `{ posterKey }` | ❌ chưa có (khi `movies` thật: nhập key/URL, ≤ 255) | form phim |
 | `GET/POST /admin/cinemas`, `PUT /admin/cinemas/{id}`, `DELETE /admin/cinemas/{id}` (soft delete `isActive=false`) | ❌ FE đề xuất | `/admin/cinemas` |
 | `GET/POST /admin/cinemas/{id}/rooms` (POST body `{ name, layout: { rows, seatsPerRow, vipRows[], lastRowCouple } }`, backend sinh `seat`) | ❌ FE đề xuất | `/admin/cinemas/[id]` |
 | `PATCH /admin/rooms/{id}` (`{ name?, isActive? }`), `DELETE /admin/rooms/{id}` (soft delete) | ❌ FE đề xuất | `/admin/cinemas/[id]` |
@@ -27,6 +28,18 @@ FE gọi `/api/*`, Next rewrite sang `BACKEND_URL` (xem `next.config.ts`).
 | `POST /admin/showtimes` (`{ movieId, roomId, startTime, prices: { STANDARD, VIP, COUPLE } }`; 409 trùng giờ phòng, 400 quá khứ), `DELETE /admin/showtimes/{id}` (409 nếu đã có ghế bán) | ❌ FE đề xuất | `/admin/showtimes` |
 
 Tên endpoint ❌/🚧 là FE đề xuất — khi backend làm xong thì sửa lại cho khớp.
+
+**Backend cần làm sau:** khi có Identity, `POST/PUT/DELETE /movies` phải yêu cầu role `ADMIN` (hiện ai cũng gọi được).
+
+## Body lỗi
+`{ status, error, message, timestamp, errors? }` — `errors` là `{ field: message }` khi validation (400).
+
+```json
+{"status":400,"error":"Bad Request","message":"Dữ liệu đầu vào không hợp lệ","timestamp":"...","errors":{"title":"Tên phim không được để trống"}}
+```
+
+Chỗ backend chưa thống nhất: JSON hỏng / enum hoặc ngày sai → body mặc định của Spring (không có `message`);
+`title`/`posterKey` > 255 ký tự → 500. Query mảng phải lặp key (`status[]=A` trả 400).
 
 Mọi `/admin/*` yêu cầu JWT role `ADMIN` (401 chưa đăng nhập, 403 không phải ADMIN). Tạo suất chiếu: `endTime = startTime + durationMinutes`; backend sinh `showtime_seat` kèm giá theo loại ghế; phòng không được chồng suất (EXCLUDE constraint → `409`). Poster upload trả `posterKey`; mock trả data URL, `getPosterUrl()` cho qua `http(s):`, `data:`, `blob:`.
 
@@ -51,13 +64,14 @@ Mọi `/admin/*` yêu cầu JWT role `ADMIN` (401 chưa đăng nhập, 403 khôn
 | `FAILED` | "Không thể giữ ghế cho bạn. Giao dịch đã được hủy, bạn sẽ không bị mất tiền" |
 
 ## Việc nên đề xuất cho backend
-- Trả DTO thay vì entity; ghế trả `status` dạng chuỗi `AVAILABLE|HELD|SOLD` (DB đang là 0/1 + Redis).
+- Tiếp tục trả DTO (như `MovieResponse`); ghế trả `status` dạng chuỗi `AVAILABLE|HELD|SOLD` (DB đang là 0/1 + Redis).
 - `Movie` hiện chưa có mô tả, thể loại, trailer. Poster là `posterKey` (S3) → cần base URL hoặc presigned URL.
-- Body lỗi thống nhất `{ status, message, code }`; `409` giữ ghế kèm `conflictedSeatIds` / `activeBooking`.
+- Đưa cả lỗi parse body và lỗi ràng buộc DB vào `ErrorResponse`; `409` giữ ghế kèm `conflictedSeatIds` / `activeBooking`.
+- Thêm `@Size(max = 255)` cho `title`, `posterKey` (đang trả 500).
 - Bật CORS cho `http://localhost:3000` (hoặc giữ proxy của Next).
 
 ## Mock (MSW)
-Khi `NEXT_PUBLIC_API_MOCKING=enabled`, trình duyệt chạy MSW (`src/mocks/`) và chặn mọi endpoint ở bảng trên (kể cả `GET /movies`); trạng thái nằm trong bộ nhớ, reload là reset. Tắt: bỏ biến này (hoặc đặt khác `enabled`) rồi restart `npm run dev`.
+Khi `NEXT_PUBLIC_API_MOCKING=enabled`, trình duyệt chạy MSW (`src/mocks/`) và chặn endpoint của các domain **không** nằm trong `NEXT_PUBLIC_REAL_API` (chế độ hybrid, xem [`integration.md`](integration.md)); trạng thái mock nằm trong bộ nhớ, reload là reset.
 
 Tài khoản test (mật khẩu `123456`): `user@cinema.vn` (CUSTOMER), `admin@cinema.vn` (ADMIN). Token giả: `mock-token-<userId>`.
 

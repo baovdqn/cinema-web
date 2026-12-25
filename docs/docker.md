@@ -16,6 +16,7 @@ docker run --rm -p 3000:3000 cinema-web
 |---|---|---|
 | `NEXT_PUBLIC_API_BASE_URL` | `/api` | Next inline vào bundle lúc build |
 | `NEXT_PUBLIC_API_MOCKING` | `disabled` | `enabled` = chạy với MSW, không cần backend |
+| `NEXT_PUBLIC_REAL_API` | _(rỗng)_ | Chỉ có tác dụng khi mocking `enabled`: domain dùng backend thật (xem `integration.md`) |
 | `NEXT_PUBLIC_ASSET_BASE_URL` | _(rỗng)_ | Base URL poster (S3/MinIO) |
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Dùng cho metadata, sitemap, robots |
 | `BACKEND_URL` | `http://localhost:8080` | Đích của rewrite `/api/*`. Với `output: "standalone"` rewrites được tính lúc **build**, nên đổi backend = build lại image (đặt `BACKEND_URL` lúc `docker run` KHÔNG có tác dụng) |

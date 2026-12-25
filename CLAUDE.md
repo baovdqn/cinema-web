@@ -31,3 +31,8 @@ TanStack Query v5 (server state) · Zustand (client state) · axios · react-hoo
 - Text UI tiếng Việt. Theme tối, màu nhấn `red-600`.
 - Không thêm thư viện UI lớn (MUI, antd...) khi chưa hỏi.
 - Mọi chỗ còn giả định về API backend đều đánh dấu `// TODO: khớp endpoint với backend`.
+
+## Tích hợp backend (hybrid)
+- Đọc `docs/integration.md` trước khi nối thêm một domain vào backend thật. `NEXT_PUBLIC_REAL_API` chọn domain dùng thật (`isReal()` trong `src/lib/backend-features.ts`).
+- **Mock phải giống hệt backend thật** (path, status code, body lỗi, validation). Domain chưa có backend mới được tự đề xuất.
+- Mock cần phim thì dùng `src/mocks/movie-source.ts`, không đọc thẳng `db.movies`.
