@@ -2,16 +2,18 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { MovieDetail } from "@/features/movies/components/movie-detail";
 import { Skeleton } from "@/components/ui/skeleton";
+import { isReal } from "@/lib/backend-features";
 import type { Movie } from "@/types/api";
 
 const FALLBACK: Metadata = { title: "Chi tiết phim", description: "Xem thông tin phim và đặt vé tại CinemaX." };
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  // MSW chỉ chạy ở trình duyệt nên khi mock thì lần fetch này thất bại → dùng metadata mặc định.
+  // MSW chỉ chạy ở trình duyệt: phim mock thì server không biết → dùng metadata mặc định
+  // (không hỏi backend, id mock và id thật không cùng một phim).
+  if (!isReal("movies")) return FALLBACK;
   try {
     const backendUrl = process.env.BACKEND_URL ?? "http://localhost:8080";
-    // TODO: khớp endpoint với backend (chưa có GET /movies/{id})
     const res = await fetch(`${backendUrl}/movies/${encodeURIComponent(id)}`, {
       signal: AbortSignal.timeout(2000),
       next: { revalidate: 300 },

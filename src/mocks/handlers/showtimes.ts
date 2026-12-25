@@ -3,6 +3,7 @@ import { env } from "@/lib/env";
 import type { ShowtimeSeat } from "@/types/api";
 import { ICT_OFFSET_MS } from "../data";
 import { db, getSeatState, showtimeSeats, sweepExpired } from "../db";
+import { ensureAllShowtimes, ensureMovieShowtimes, findShowtime } from "../movie-source";
 import { errorResponse, readDelay } from "../utils";
 
 const base = env.apiBaseUrl;
@@ -16,6 +17,8 @@ export const showtimeHandlers = [
     const q = new URL(request.url).searchParams;
     const movieId = q.get("movieId");
     const date = q.get("date");
+    if (movieId) await ensureMovieShowtimes(Number(movieId));
+    else await ensureAllShowtimes();
     const isActive = (s: (typeof db.showtimes)[number]) =>
       db.cinemas.find((c) => c.id === s.cinema.id)?.isActive !== false &&
       db.rooms.find((r) => r.id === s.room.id)?.isActive !== false;
@@ -27,14 +30,14 @@ export const showtimeHandlers = [
 
   http.get(`${base}/showtimes/:id`, async ({ params }) => {
     await readDelay();
-    const showtime = db.showtimes.find((s) => s.id === Number(params.id));
+    const showtime = await findShowtime(Number(params.id));
     return showtime ? HttpResponse.json(showtime) : errorResponse(404, "Không tìm thấy suất chiếu");
   }),
 
   http.get(`${base}/showtimes/:id/seats`, async ({ params }) => {
     await readDelay();
+    const showtime = await findShowtime(Number(params.id));
     sweepExpired();
-    const showtime = db.showtimes.find((s) => s.id === Number(params.id));
     if (!showtime) return errorResponse(404, "Không tìm thấy suất chiếu");
     const state = getSeatState(showtime.id);
     const seats: ShowtimeSeat[] = showtimeSeats(showtime).map((t) => ({

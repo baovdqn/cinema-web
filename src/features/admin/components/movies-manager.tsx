@@ -37,7 +37,7 @@ export function MoviesManager() {
     setDeleteError(null);
     del.mutate(deleting.id, {
       onSuccess: () => {
-        toast.success(`Đã xoá phim “${deleting.title}”`);
+        toast.success(`Đã ngừng chiếu phim “${deleting.title}”`);
         setDeleting(null);
       },
       onError: (e) => setDeleteError(getErrorMessage(e)),
@@ -99,16 +99,18 @@ export function MoviesManager() {
                     <Button variant="ghost" className="px-2 py-1" onClick={() => setEditing(m)}>
                       Sửa
                     </Button>
-                    <Button
-                      variant="ghost"
-                      className="px-2 py-1 text-red-400"
-                      onClick={() => {
-                        setDeleteError(null);
-                        setDeleting(m);
-                      }}
-                    >
-                      Xoá
-                    </Button>
+                    {m.status !== "ENDED" && (
+                      <Button
+                        variant="ghost"
+                        className="px-2 py-1 text-red-400"
+                        onClick={() => {
+                          setDeleteError(null);
+                          setDeleting(m);
+                        }}
+                      >
+                        Ngừng chiếu
+                      </Button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -120,9 +122,9 @@ export function MoviesManager() {
       {editing !== undefined && <MovieFormDialog key={editing?.id ?? "new"} movie={editing} onClose={() => setEditing(undefined)} />}
       <ConfirmDialog
         open={!!deleting}
-        title="Xoá phim"
-        message={`Bạn chắc chắn muốn xoá phim “${deleting?.title}”?`}
-        confirmLabel="Xoá phim"
+        title="Ngừng chiếu phim"
+        message={`Phim “${deleting?.title}” sẽ chuyển sang trạng thái “Đã kết thúc” và vẫn nằm trong danh sách. Bạn chắc chắn?`}
+        confirmLabel="Ngừng chiếu"
         pending={del.isPending}
         error={deleteError}
         onConfirm={confirmDelete}

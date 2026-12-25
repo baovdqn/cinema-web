@@ -3,6 +3,7 @@ import { env } from "@/lib/env";
 import type { Booking, HoldConflict, Ticket } from "@/types/api";
 import { HOLD_MINUTES, MS_MINUTE, SALES_CLOSE_MINUTES } from "../data";
 import { db, getSeatState, releaseSeats, sellSeats, showtimeSeats, sweepExpired, toPublic, type StoredBooking } from "../db";
+import { findMovie, findShowtime } from "../movie-source";
 import { authUser, errorResponse, readDelay, unauthorized } from "../utils";
 
 const base = env.apiBaseUrl;
@@ -50,8 +51,11 @@ export const bookingHandlers = [
     const seatIds = Array.isArray(body?.seatIds) ? [...new Set(body.seatIds.map(Number))] : [];
     if (seatIds.length < 1 || seatIds.length > 4) return errorResponse(400, "Chỉ được chọn từ 1 đến 4 ghế");
 
-    const showtime = db.showtimes.find((s) => s.id === Number(body?.showtimeId));
+    const showtime = await findShowtime(Number(body?.showtimeId));
     if (!showtime) return errorResponse(404, "Không tìm thấy suất chiếu");
+
+    // Lấy phim trước các bước kiểm tra: từ đây tới lúc giữ ghế không được có await (tránh race).
+    const movie = await findMovie(showtime.movieId);
 
     const now = Date.now();
     const start = new Date(showtime.startTime).getTime();
@@ -86,7 +90,6 @@ export const bookingHandlers = [
       seatNumber: t!.seatNumber,
       price: t!.price,
     }));
-    const movie = db.movies.find((m) => m.id === showtime.movieId);
     const booking: StoredBooking = {
       id: db.nextBookingId++,
       userId: user.id,

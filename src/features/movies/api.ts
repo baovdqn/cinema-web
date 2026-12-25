@@ -6,11 +6,8 @@ export interface MovieQuery {
 }
 
 export const moviesApi = {
-  // ✅ Backend đã có: GET /movies -> List<Movie> (chưa filter/phân trang, đang lọc ở FE)
-  list: (query: MovieQuery = {}) =>
-    api
-      .get<Movie[]>("/movies", { params: query })
-      .then((r) => (query.status ? r.data.filter((m) => m.status === query.status) : r.data)),
-  // TODO: khớp endpoint với backend (chưa có GET /movies/{id})
+  // ✅ Backend thật: GET /movies?status= -> MovieResponse[] (lọc phía server, chưa phân trang)
+  list: (query: MovieQuery = {}) => api.get<Movie[]>("/movies", { params: query }).then((r) => r.data),
+  // ✅ Backend thật: GET /movies/{id}
   detail: (id: string) => api.get<Movie>(`/movies/${id}`).then((r) => r.data),
 };

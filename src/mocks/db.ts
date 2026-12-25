@@ -1,6 +1,8 @@
 // Trạng thái in-memory của mock API (reset khi reload trang).
+import { isReal } from "@/lib/backend-features";
 import type { AdminSeat, Booking, Cinema, Movie, SeatPrices, SeatStatus, Showtime, ShowtimeSeat, Ticket } from "@/types/api";
 import {
+  ADMIN_SHOWTIME_ID_BASE,
   cinemas as seedCinemas,
   generateShowtimes,
   roomsByCinema,
@@ -28,7 +30,9 @@ const seedSeats: AdminSeat[] = seatTemplates.map(({ seatRow, seatNumber, seatTyp
 const seedRooms: StoredRoom[] = seedCinemas.flatMap((c) =>
   roomsByCinema[c.id].map((r) => ({ id: r.id, cinemaId: c.id, name: r.name, isActive: true, seats: seedSeats })),
 );
-const seedShowtimes = generateShowtimes() as Showtime[];
+// Phim thật: không seed phim/suất mock (id sẽ đụng phim thật); suất được sinh lười trong movie-source.ts.
+const realMovies = isReal("movies");
+const seedShowtimes: Showtime[] = realMovies ? [] : generateShowtimes();
 
 /** Booking lưu kèm userId (không trả ra ngoài). */
 export type StoredBooking = Booking & { userId: number };
@@ -41,7 +45,10 @@ export interface IdempotentResult {
 
 export const db = {
   users: [...seedUsers] as SeedUser[],
-  movies: [...seedMovies] as Movie[],
+  /** Phim mock, hoặc cache phim lấy từ backend thật. */
+  movies: (realMovies ? [] : [...seedMovies]) as Movie[],
+  /** id phim thật đã sinh suất chiếu (để suất admin xoá không sống lại). */
+  generatedMovieIds: new Set<number>(),
   showtimes: seedShowtimes,
   cinemas: seedCinemas.map((c) => ({ ...c, isActive: true })) as StoredCinema[],
   rooms: seedRooms,
@@ -58,7 +65,7 @@ export const db = {
   nextMovieId: Math.max(...seedMovies.map((m) => m.id)) + 1,
   nextCinemaId: Math.max(...seedCinemas.map((c) => c.id)) + 1,
   nextRoomId: Math.max(...seedRooms.map((r) => r.id)) + 1,
-  nextShowtimeId: Math.max(...seedShowtimes.map((s) => s.id)) + 1,
+  nextShowtimeId: realMovies ? ADMIN_SHOWTIME_ID_BASE : Math.max(...seedShowtimes.map((s) => s.id)) + 1,
   nextBookingId: 1,
   nextTicketId: 1,
 };
