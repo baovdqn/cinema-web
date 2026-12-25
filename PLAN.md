@@ -1,7 +1,7 @@
 # Kế hoạch Frontend — cinema-web
 
 Backend: `baovdqn/cinema-booking` (Spring Boot). Hợp đồng API + quy tắc nghiệp vụ: **`docs/backend-contract.md`** — đọc trước khi code.
-Backend đang ở Phase 1 (Catalog), mới có `GET /movies`. FE đi trước nên các phase cần API chưa có sẽ dùng **mock (MSW)**.
+Backend đang ở Phase 1 (Catalog), mới có CRUD `/movies`. FE đi trước nên phần chưa có API dùng **mock (MSW)**.
 
 Mỗi Phase giao cho 1 agent code. Xong phase → `typecheck` + `lint` + `build` pass → commit.
 
@@ -58,3 +58,12 @@ Mỗi Phase giao cho 1 agent code. Xong phase → `typecheck` + `lint` + `build`
 - [x] Vitest cho store/logic đếm ngược; Playwright e2e luồng đặt vé (chạy với MSW)
 - [x] Dockerfile, thêm service `web` vào docker-compose của backend (tuỳ chọn) — xem `docs/docker.md`
 - [x] CI GitHub Actions (typecheck, lint, test, build, e2e)
+
+## Tích hợp backend
+Cách làm và checklist: `docs/integration.md`. Thứ tự theo roadmap backend:
+
+- [x] Bước 1 — Phim: danh sách/lọc/chi tiết, CRUD admin qua `/movies`, chế độ hybrid, e2e với backend thật
+- [ ] Bước 2 — Catalog: suất chiếu và sơ đồ ghế (`showtimes`)
+- [ ] Bước 3 — Identity/JWT (`auth`), bảo vệ ghi `/movies` bằng role ADMIN
+- [ ] Bước 4 — Booking core: giữ ghế, thanh toán, vé (`bookings`)
+- [ ] Bước 5 — Admin catalog: rạp, phòng, suất chiếu, thống kê, upload poster (`admin`)

@@ -1,13 +1,16 @@
 import { z } from "zod";
+import { posterKeySchema } from "./poster";
 import { MAX_ROWS, MAX_SEATS_PER_ROW } from "./seat-layout";
 
 const num = (msg: string) => z.number({ error: msg });
 
 export const movieSchema = z.object({
-  title: z.string().trim().min(1, "Vui lòng nhập tên phim"),
+  title: z.string().trim().min(1, "Vui lòng nhập tên phim").max(255, "Tối đa 255 ký tự"),
   durationMinutes: num("Nhập thời lượng (phút)").int("Thời lượng phải là số nguyên").min(1, "Tối thiểu 1 phút").max(600, "Tối đa 600 phút"),
   releaseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Chọn ngày khởi chiếu"),
   status: z.enum(["COMING_SOON", "NOW_SHOWING", "ENDED"]),
+  /** Chỉ dùng khi không upload được file (xem poster.ts). */
+  posterKey: posterKeySchema,
 });
 export type MovieFormValues = z.infer<typeof movieSchema>;
 

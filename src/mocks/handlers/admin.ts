@@ -1,4 +1,5 @@
 // Mock cho các endpoint /admin/* (FE đề xuất — backend chưa có). Cần token role ADMIN.
+// CRUD phim nằm ở handlers/movies.ts (backend thật: /movies).
 // Ghi thẳng vào `db` dùng chung nên thay đổi hiện ngay ở trang khách.
 import { delay, http, HttpResponse } from "msw";
 import { env } from "@/lib/env";
@@ -9,9 +10,6 @@ import type {
   AdminShowtime,
   AdminStats,
   CinemaInput,
-  Movie,
-  MovieInput,
-  MovieStatus,
   RoomInput,
   RoomUpdate,
   SeatPrices,
@@ -20,11 +18,11 @@ import type {
 } from "@/types/api";
 import { ICT_OFFSET_MS, MS_MINUTE } from "../data";
 import { db, getSeatState, pricesOf, showtimeSeats, sweepExpired, type StoredCinema, type StoredRoom } from "../db";
+import { ensureAllShowtimes, findMovie, listMovies } from "../movie-source";
 import { authUser, errorResponse, readDelay, unauthorized } from "../utils";
 
 const base = env.apiBaseUrl;
 const MAX_POSTER_BYTES = 5 * 1024 * 1024;
-const MOVIE_STATUSES: MovieStatus[] = ["COMING_SOON", "NOW_SHOWING", "ENDED"];
 
 /** 401 nếu chưa đăng nhập, 403 nếu không phải ADMIN, ngược lại null. */
 function guard(request: Request) {
@@ -69,15 +67,6 @@ function syncEmbedded() {
   }
 }
 
-function validateMovie(b: MovieInput | null): string | null {
-  if (!b) return "Dữ liệu không hợp lệ";
-  if (!nonEmpty(b.title)) return "Tên phim không được để trống";
-  if (!isInt(b.durationMinutes) || b.durationMinutes < 1 || b.durationMinutes > 600) return "Thời lượng phải từ 1 đến 600 phút";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(b.releaseDate ?? "")) return "Ngày khởi chiếu không hợp lệ";
-  if (!MOVIE_STATUSES.includes(b.status)) return "Trạng thái phim không hợp lệ";
-  return null;
-}
-
 function validateCinema(b: CinemaInput | null): string | null {
   if (!b) return "Dữ liệu không hợp lệ";
   if (!nonEmpty(b.name) || !nonEmpty(b.address) || !nonEmpty(b.city)) return "Thiếu tên, địa chỉ hoặc thành phố";
@@ -92,79 +81,19 @@ export const adminHandlers = [
     await readDelay();
     const denied = guard(request);
     if (denied) return denied;
+    const movies = await listMovies();
+    await ensureAllShowtimes(movies);
     sweepExpired();
     const today = ictDate(new Date().toISOString());
     const confirmed = db.bookings.filter((b) => b.status === "CONFIRMED");
     const stats: AdminStats = {
-      nowShowingMovies: db.movies.filter((m) => m.status === "NOW_SHOWING").length,
+      nowShowingMovies: movies.filter((m) => m.status === "NOW_SHOWING").length,
       activeCinemas: db.cinemas.filter((c) => c.isActive).length,
       showtimesToday: db.showtimes.filter((s) => ictDate(s.startTime) === today).length,
       confirmedBookings: confirmed.length,
       revenue: confirmed.reduce((sum, b) => sum + b.totalAmount, 0),
     };
     return HttpResponse.json(stats);
-  }),
-
-  // ---- Phim ----
-  http.get(`${base}/admin/movies`, async ({ request }) => {
-    await readDelay();
-    return guard(request) ?? HttpResponse.json([...db.movies].sort((a, b) => b.id - a.id));
-  }),
-
-  http.post(`${base}/admin/movies`, async ({ request }) => {
-    await readDelay();
-    const denied = guard(request);
-    if (denied) return denied;
-    const b = await bodyOf<MovieInput>(request);
-    const invalid = validateMovie(b);
-    if (invalid || !b) return errorResponse(400, invalid ?? "Dữ liệu không hợp lệ");
-    const now = new Date().toISOString();
-    const movie: Movie = {
-      id: db.nextMovieId++,
-      title: b.title.trim(),
-      durationMinutes: b.durationMinutes,
-      releaseDate: b.releaseDate,
-      status: b.status,
-      posterKey: b.posterKey || null,
-      createdAt: now,
-      updatedAt: now,
-    };
-    db.movies.push(movie);
-    return HttpResponse.json(movie, { status: 201 });
-  }),
-
-  http.put(`${base}/admin/movies/:id`, async ({ request, params }) => {
-    await readDelay();
-    const denied = guard(request);
-    if (denied) return denied;
-    const movie = db.movies.find((m) => m.id === Number(params.id));
-    if (!movie) return errorResponse(404, "Không tìm thấy phim");
-    const b = await bodyOf<MovieInput>(request);
-    const invalid = validateMovie(b);
-    if (invalid || !b) return errorResponse(400, invalid ?? "Dữ liệu không hợp lệ");
-    Object.assign(movie, {
-      title: b.title.trim(),
-      durationMinutes: b.durationMinutes,
-      releaseDate: b.releaseDate,
-      status: b.status,
-      posterKey: b.posterKey || null,
-      updatedAt: new Date().toISOString(),
-    });
-    return HttpResponse.json(movie);
-  }),
-
-  http.delete(`${base}/admin/movies/:id`, async ({ request, params }) => {
-    await readDelay();
-    const denied = guard(request);
-    if (denied) return denied;
-    const id = Number(params.id);
-    const idx = db.movies.findIndex((m) => m.id === id);
-    if (idx < 0) return errorResponse(404, "Không tìm thấy phim");
-    if (db.showtimes.some((s) => s.movieId === id)) {
-      return errorResponse(409, "Phim đã có suất chiếu, hãy xoá các suất chiếu trước (hoặc chuyển sang “Đã kết thúc”)");
-    }
-    db.movies.splice(idx, 1);
-    return new HttpResponse(null, { status: 204 });
   }),
 
   // ---- Upload poster (multipart) -> posterKey là data URL để hiển thị được ngay ----
@@ -297,6 +226,7 @@ export const adminHandlers = [
     await readDelay();
     const denied = guard(request);
     if (denied) return denied;
+    await ensureAllShowtimes();
     sweepExpired();
     const q = new URL(request.url).searchParams;
     const cinemaId = q.get("cinemaId");
@@ -320,7 +250,8 @@ export const adminHandlers = [
     if (denied) return denied;
     const b = await bodyOf<ShowtimeInput>(request);
     if (!b) return errorResponse(400, "Dữ liệu không hợp lệ");
-    const movie = db.movies.find((m) => m.id === Number(b.movieId));
+    await ensureAllShowtimes(); // để kiểm tra trùng giờ với cả suất sinh tự động
+    const movie = await findMovie(Number(b.movieId));
     if (!movie) return errorResponse(404, "Không tìm thấy phim");
     if (movie.status === "ENDED") return errorResponse(400, "Phim đã kết thúc, không thể thêm suất chiếu");
     const room = db.rooms.find((r) => r.id === Number(b.roomId));

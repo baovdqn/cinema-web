@@ -73,3 +73,27 @@ test("admin: tạo suất chiếu và thấy trong danh sách", async ({ page })
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("cell", { name: /^03:07 – / })).toBeVisible();
 });
+
+test("admin: thêm phim (upload poster mock) rồi ngừng chiếu", async ({ page }) => {
+  await openAdmin(page);
+  await page.locator('a[href="/admin/movies"]').click();
+  await page.getByRole("button", { name: "Thêm phim" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Tên phim").fill("Phim E2E");
+  await dialog.getByLabel("Thời lượng (phút)").fill("100");
+  await dialog.getByLabel("Ngày khởi chiếu").fill("2026-12-20");
+  await dialog.getByLabel("Poster", { exact: true }).setInputFiles({
+    name: "poster.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"/>'),
+  });
+  await dialog.getByRole("button", { name: "Thêm phim" }).click();
+  await expect(dialog).toBeHidden();
+
+  const row = page.getByRole("row").filter({ hasText: "Phim E2E" });
+  await expect(row.getByRole("img")).toHaveAttribute("src", /^data:image/);
+  await row.getByRole("button", { name: "Ngừng chiếu" }).click();
+  await dialog.getByRole("button", { name: "Ngừng chiếu" }).click();
+  await expect(row).toContainText("Đã kết thúc");
+  await expect(row.getByRole("button", { name: "Ngừng chiếu" })).toHaveCount(0);
+});

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMovies } from "@/features/movies/hooks";
+import { PUBLIC_MOVIE_STATUSES } from "@/features/movies/api";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
@@ -27,7 +28,7 @@ export function MovieList() {
   const status = params.get("status") ?? "";
 
   const [text, setText] = useState(urlQ);
-  const { data, isLoading, error, refetch } = useMovies({});
+  const { data, isLoading, error, refetch } = useMovies({ status: PUBLIC_MOVIE_STATUSES });
 
   // Debounce 300ms rồi ghi q lên URL (giữ nguyên status).
   useEffect(() => {

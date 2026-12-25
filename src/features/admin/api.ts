@@ -15,20 +15,17 @@ import type {
   ShowtimeInput,
 } from "@/types/api";
 
-// Toàn bộ endpoint /admin/* là FE đề xuất (backend chưa có), cần role ADMIN.
+// Endpoint /admin/* là FE đề xuất (backend chưa có), cần role ADMIN.
 export const adminApi = {
   // TODO: khớp endpoint với backend — GET /admin/stats
   stats: () => api.get<AdminStats>("/admin/stats").then((r) => r.data),
 
-  // ---- Phim ----
-  // TODO: khớp endpoint với backend — GET /admin/movies
-  movies: () => api.get<Movie[]>("/admin/movies").then((r) => r.data),
-  // TODO: khớp endpoint với backend — POST /admin/movies
-  createMovie: (input: MovieInput) => api.post<Movie>("/admin/movies", input).then((r) => r.data),
-  // TODO: khớp endpoint với backend — PUT /admin/movies/{id}
-  updateMovie: (id: Id, input: MovieInput) => api.put<Movie>(`/admin/movies/${id}`, input).then((r) => r.data),
-  // TODO: khớp endpoint với backend — DELETE /admin/movies/{id} (409 nếu phim đã có suất chiếu)
-  deleteMovie: (id: Id) => api.delete<void>(`/admin/movies/${id}`).then(() => undefined),
+  // ---- Phim: ✅ backend thật, /movies (chưa có auth; sau này POST/PUT/DELETE cần role ADMIN) ----
+  movies: () => api.get<Movie[]>("/movies").then((r) => [...r.data].sort((a, b) => b.id - a.id)),
+  createMovie: (input: MovieInput) => api.post<Movie>("/movies", input).then((r) => r.data),
+  updateMovie: (id: Id, input: MovieInput) => api.put<Movie>(`/movies/${id}`, input).then((r) => r.data),
+  /** Soft delete: backend chuyển phim sang ENDED, phim vẫn còn trong danh sách. */
+  deleteMovie: (id: Id) => api.delete<void>(`/movies/${id}`).then(() => undefined),
   // TODO: khớp endpoint với backend — POST /admin/uploads/poster (multipart, field "file") -> { posterKey }
   uploadPoster: (file: File) => {
     const form = new FormData();

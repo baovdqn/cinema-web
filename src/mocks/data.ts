@@ -91,30 +91,74 @@ function startOfTodayIct(now: number) {
   return Math.floor((now + ICT_OFFSET_MS) / MS_DAY) * MS_DAY - ICT_OFFSET_MS;
 }
 
-export function generateShowtimes(now = Date.now()): Showtime[] {
+interface Slot {
+  day: number; // 0 = hôm nay
+  epochDay: number; // số ngày từ 1970 theo giờ rạp
+  cinema: Cinema;
+  room: Room;
+  slotIndex: number;
+  roomIndex: number;
+  /** Vị trí của suất trong ngày (0..29). */
+  position: number;
+  start: number;
+}
+
+/** Mọi ô (rạp, phòng, khung giờ) trong 7 ngày tới. */
+function* slots(now: number): Generator<Slot> {
   const base = startOfTodayIct(now);
-  const result: Showtime[] = [];
-  let id = 1;
+  const firstDay = Math.floor((now + ICT_OFFSET_MS) / MS_DAY);
   for (let day = 0; day < 7; day++) {
+    let position = 0;
     for (const cinema of cinemas) {
-      const rooms = roomsByCinema[cinema.id];
-      SLOT_HOURS.forEach((hour, s) => {
-        rooms.forEach((room, r) => {
-          const movie = nowShowing[(s * 2 + r + cinema.id + day) % nowShowing.length];
+      for (const [slotIndex, hour] of SLOT_HOURS.entries()) {
+        for (const [roomIndex, room] of roomsByCinema[cinema.id].entries()) {
           const start = base + day * MS_DAY + hour * 60 * MS_MINUTE;
-          result.push({
-            id: id++,
-            movieId: movie.id,
-            cinema,
-            room,
-            startTime: new Date(start).toISOString(),
-            endTime: new Date(start + movie.durationMinutes * MS_MINUTE).toISOString(),
-          });
-        });
-      });
+          yield { day, epochDay: firstDay + day, cinema, room, slotIndex, roomIndex, position: position++, start };
+        }
+      }
     }
   }
-  return result;
+}
+
+function toShowtime(id: number, movie: Pick<Movie, "id" | "durationMinutes">, { cinema, room, start }: Slot): Showtime {
+  return {
+    id,
+    movieId: movie.id,
+    cinema,
+    room,
+    startTime: new Date(start).toISOString(),
+    endTime: new Date(start + movie.durationMinutes * MS_MINUTE).toISOString(),
+  };
+}
+
+export function generateShowtimes(now = Date.now()): Showtime[] {
+  return [...slots(now)].map((slot, i) => {
+    const movie = nowShowing[(slot.slotIndex * 2 + slot.roomIndex + slot.cinema.id + slot.day) % nowShowing.length];
+    return toShowtime(i + 1, movie, slot);
+  });
+}
+
+// ---------- Suất chiếu cho phim thật (hybrid: movies thật, showtimes mock) ----------
+const ROTATION = 5;
+const ID_SPAN = 100_000;
+/** Id suất do admin tạo (khi phim thật) bắt đầu từ đây để không đụng id sinh theo phim. */
+export const ADMIN_SHOWTIME_ID_BASE = 9_000_000_000_000;
+
+/** Id suất chứa movieId nên reload trang vẫn dựng lại được đúng suất. */
+export const movieIdOfShowtime = (showtimeId: number) =>
+  showtimeId < ADMIN_SHOWTIME_ID_BASE ? Math.floor(showtimeId / ID_SPAN) : 0;
+
+/**
+ * Suất chiếu của 1 phim, chỉ phụ thuộc (movieId, ngày) → ổn định giữa các lần reload và không phụ thuộc phim khác.
+ * Mỗi ngày 6 suất (2 suất/rạp). Phim có id đồng dư mod 5 dùng chung khung giờ (chấp nhận được với dữ liệu mock).
+ */
+export function generateShowtimesForMovie(
+  movie: Pick<Movie, "id" | "durationMinutes">,
+  now = Date.now(),
+): Showtime[] {
+  return [...slots(now)]
+    .filter((s) => (s.slotIndex * 2 + s.roomIndex + s.cinema.id + s.epochDay) % ROTATION === movie.id % ROTATION)
+    .map((s) => toShowtime(movie.id * ID_SPAN + (s.epochDay % 1000) * 100 + s.position, movie, s));
 }
 
 /** PRNG có seed (mulberry32) để dữ liệu ổn định giữa các lần reload. */

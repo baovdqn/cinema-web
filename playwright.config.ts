@@ -6,6 +6,8 @@ const executablePath = process.env.PLAYWRIGHT_CHROMIUM_PATH || undefined;
 
 export default defineConfig({
   testDir: "./e2e",
+  // Suite cần backend thật chạy riêng: playwright.real.config.ts
+  testIgnore: "real/**",
   timeout: 60_000,
   expect: { timeout: 10_000 },
   fullyParallel: true,
@@ -26,6 +28,7 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
-    env: { NEXT_PUBLIC_API_MOCKING: "enabled" },
+    // Mock toàn bộ (ghi đè .env.local) để chạy được không cần backend.
+    env: { NEXT_PUBLIC_API_MOCKING: "enabled", NEXT_PUBLIC_REAL_API: "" },
   },
 });
